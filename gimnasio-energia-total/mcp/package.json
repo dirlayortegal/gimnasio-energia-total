@@ -1,0 +1,20 @@
+{
+  "name": "mcp-gimnasio-energia-total",
+  "version": "1.0.0",
+  "description": "Servidor MCP del Gimnasio Energía Total: membresías, asistencia y clases",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "init-db": "node db.js --init",
+    "start": "node server.js",
+    "test": "node test.js"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "zod": "^3.23.8"
+  },
+  "optionalDependencies": {
+    "better-sqlite3": "^11.0.0"
+  }
+}

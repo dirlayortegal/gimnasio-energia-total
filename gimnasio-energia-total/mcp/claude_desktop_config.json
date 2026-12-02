@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "gimnasio-energia-total": {
+      "command": "node",
+      "args": ["C:\\RUTA\\AL\\REPO\\gimnasio-energia-total\\mcp\\server.js"],
+      "env": {
+        "GYM_DB": "C:\\RUTA\\AL\\REPO\\gimnasio-energia-total\\datos\\gimnasio.db"
+      }
+    }
+  }
+}

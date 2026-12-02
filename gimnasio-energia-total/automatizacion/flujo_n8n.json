@@ -1,0 +1,348 @@
+{
+  "name": "Gimnasio Energía Total - Automatización",
+  "nodes": [
+    {
+      "id": "a1",
+      "name": "Cada día 8:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a2",
+      "name": "MCP: socios por vencer (5 días)",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "command": "node /RUTA/AL/REPO/gimnasio-energia-total/mcp/cli.js socios_por_vencer 5"
+      }
+    },
+    {
+      "id": "a3",
+      "name": "Filtrar 5 días y mismo día",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const r = JSON.parse($input.first().json.stdout);\nreturn r.socios.filter(s => [5,0].includes(s.dias_restantes)).map(s => ({json: {\n  documento: s.documento,\n  texto: s.dias_restantes === 0\n    ? `Hola ${s.nombre.split(' ')[0]}, tu plan ${s.plan} vence HOY. Renueva en recepción o responde RENOVAR.`\n    : `Hola ${s.nombre.split(' ')[0]}, tu plan ${s.plan} vence en 5 días (${s.fecha_vencimiento}). Renueva a tiempo.`}}));"
+      }
+    },
+    {
+      "id": "a4",
+      "name": "Telegram: enviar recordatorio",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.texto }}"
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "CONFIGURAR",
+          "name": "Telegram Bot Energía Total"
+        }
+      }
+    },
+    {
+      "id": "b1",
+      "name": "Cada día 9:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "b2",
+      "name": "MCP: socios inactivos (>14 días)",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "command": "node /RUTA/AL/REPO/gimnasio-energia-total/mcp/cli.js socios_inactivos 14"
+      }
+    },
+    {
+      "id": "b3",
+      "name": "Separar socios",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const r = JSON.parse($input.first().json.stdout);\nreturn r.socios.map(s => ({json: s}));"
+      }
+    },
+    {
+      "id": "b4",
+      "name": "Claude: redactar mensaje de retención",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({model:'claude-sonnet-5-5',max_tokens:200,system:'Eres el asistente de retención del Gimnasio Energía Total. Escribe un mensaje breve, cálido y motivador (máx. 280 caracteres). NO ofrezcas descuentos ni promociones. No incluyas datos de pago.',messages:[{role:'user',content:`Socio: ${$json.nombre}, plan ${$json.plan}, ${$json.dias_sin_asistir} días sin asistir.`}]}) }}"
+      }
+    },
+    {
+      "id": "b5",
+      "name": "Telegram: enviar retención",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        300
+      ],
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.content[0].text }}"
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "CONFIGURAR",
+          "name": "Telegram Bot Energía Total"
+        }
+      }
+    },
+    {
+      "id": "c1",
+      "name": "Telegram: mensaje entrante",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        600
+      ],
+      "parameters": {
+        "updates": [
+          "message"
+        ]
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "CONFIGURAR",
+          "name": "Telegram Bot Energía Total"
+        }
+      }
+    },
+    {
+      "id": "c2",
+      "name": "Extraer documento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        240,
+        600
+      ],
+      "parameters": {
+        "jsCode": "const t = $json.message.text || '';\nconst m = t.match(/^\\/ingreso\\s+(\\d{6,12})$/);\nreturn [{json:{chat_id:$json.message.chat.id, documento:m ? m[1] : null}}];"
+      }
+    },
+    {
+      "id": "c3",
+      "name": "MCP: registrar asistencia",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        480,
+        600
+      ],
+      "parameters": {
+        "command": "=node /RUTA/AL/REPO/gimnasio-energia-total/mcp/cli.js registrar_asistencia {{ $json.documento }}"
+      }
+    },
+    {
+      "id": "c4",
+      "name": "Telegram: responder",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        600
+      ],
+      "parameters": {
+        "chatId": "={{ $('Extraer documento').first().json.chat_id }}",
+        "text": "={{ JSON.parse($json.stdout).mensaje }}"
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "CONFIGURAR",
+          "name": "Telegram Bot Energía Total"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Cada día 8:00": {
+      "main": [
+        [
+          {
+            "node": "MCP: socios por vencer (5 días)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP: socios por vencer (5 días)": {
+      "main": [
+        [
+          {
+            "node": "Filtrar 5 días y mismo día",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filtrar 5 días y mismo día": {
+      "main": [
+        [
+          {
+            "node": "Telegram: enviar recordatorio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cada día 9:00": {
+      "main": [
+        [
+          {
+            "node": "MCP: socios inactivos (>14 días)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP: socios inactivos (>14 días)": {
+      "main": [
+        [
+          {
+            "node": "Separar socios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Separar socios": {
+      "main": [
+        [
+          {
+            "node": "Claude: redactar mensaje de retención",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude: redactar mensaje de retención": {
+      "main": [
+        [
+          {
+            "node": "Telegram: enviar retención",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram: mensaje entrante": {
+      "main": [
+        [
+          {
+            "node": "Extraer documento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraer documento": {
+      "main": [
+        [
+          {
+            "node": "MCP: registrar asistencia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP: registrar asistencia": {
+      "main": [
+        [
+          {
+            "node": "Telegram: responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
