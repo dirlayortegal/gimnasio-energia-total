@@ -6,10 +6,10 @@ El Gimnasio Energía Total (ficticio) tiene unos 400 socios con planes mensual, 
 ## Integrantes y roles
 | Integrante | Rol |
 |---|---|
-| _Nombre 1_ | Servidor MCP y base de datos |
-| _Nombre 2_ | Automatización n8n |
-| _Nombre 3_ | Agente y pruebas de seguridad |
-| _Nombre 4_ | Interfaz web y documentación |
+| Juan | Servidor MCP y base de datos |
+| Juan| Automatización n8n |
+| Lucy| Agente y pruebas de seguridad |
+| Cristian| Interfaz web y documentación |
 
 ## Arquitectura
 ```
